@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Micrositio divulgativo sobre monitoreo por condición en plantas de lácteos y bebidas.">
+<title>La máquina que avisa</title>
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Concepto: una página que se lee como el tablero de una máquina. Fondo frío, calor como único acento fuerte, lecturas en monoespaciada. */
+:root {
+  --bg: #EFF3F4;
+  --surface: #FFFFFF;
+  --surface-2: #E3EAEC;
+  --ink: #10202B;
+  --muted: #4A5E6B;
+  --line: #CBD6DA;
+  --line-strong: #8FA3AE;
+  --heat: #C2410C;
+  --on-heat: #FFFFFF;
+  --cool: #0B6F8A;
+  --thermal-1: #FFE7A8;
+  --thermal-2: #FFB347;
+  --thermal-3: #8B2E1C;
+  --thermal-bg: #0E2230;
+  --font-display: "Bricolage Grotesque", "Trebuchet MS", Arial, sans-serif;
+  --font-body: "Instrument Sans", "Segoe UI", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", "Courier New", monospace;
+  --hot: #38B6D8;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0B1620;
+    --surface: #122330;
+    --surface-2: #1A3040;
+    --ink: #EAF0F3;
+    --muted: #A3B6C1;
+    --line: #25394A;
+    --line-strong: #4C6679;
+    --heat: #FF8A4C;
+    --on-heat: #0B1620;
+    --cool: #5CC4E0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0B1620;
+  --surface: #122330;
+  --surface-2: #1A3040;
+  --ink: #EAF0F3;
+  --muted: #A3B6C1;
+  --line: #25394A;
+  --line-strong: #4C6679;
+  --heat: #FF8A4C;
+  --on-heat: #0B1620;
+  --cool: #5CC4E0;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 88px; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  z-index: 10;
+  background: var(--bg);
+}
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.05; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--cool); outline-offset: 3px; border-radius: 4px; }
+.wrap {
+  max-width: 1120px;
+  margin-inline: auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--heat);
+}
+.band { padding-block: clamp(56px, 9vw, 104px); border-top: 1px solid var(--line); }
+.band--alt { background: var(--surface); }
+.stack { display: flex; flex-direction: column; gap: 20px; }
+h2 { font-size: clamp(1.9rem, 4.6vw, 3.1rem); font-weight: 700; letter-spacing: -0.01em; max-width: 20ch; }
+.lead { font-size: clamp(1.15rem, 2.2vw, 1.4rem); color: var(--muted); max-width: 52ch; line-height: 1.5; }
+
+/* Figuras mecánicas de fondo */
+.hero, .band { position: relative; overflow: hidden; }
+.hero > .wrap, .band > .wrap { position: relative; z-index: 1; }
+.deco { position: absolute; z-index: 0; pointer-events: none; color: var(--line-strong); opacity: 0.45; }
+.deco svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.statement .deco { color: var(--on-heat); opacity: 0.28; }
+@media (prefers-reduced-motion: no-preference) {
+  .spin-cw svg { animation: spin 80s linear infinite; }
+  .spin-ccw svg { animation: spin 47s linear infinite reverse; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+}
+@media (max-width: 820px) { .deco { opacity: 0.28; } .statement .deco { opacity: 0.2; } }
+
+/* Cabecera */
+.top {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 20;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.top .wrap { display: flex; align-items: center; gap: 16px; padding-block: 12px; }
+.brand { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; white-space: nowrap; text-decoration: none; }
+.nav { display: flex; gap: 20px; overflow-x: auto; flex: 1; min-width: 0; padding-block: 4px; scrollbar-width: none; }
+.nav a { font-family: var(--font-mono); font-size: 0.82rem; white-space: nowrap; text-decoration: none; color: var(--muted); }
+.nav a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.toggle {
+  font: inherit; font-family: var(--font-mono); font-size: 0.8rem;
+  background: transparent; color: var(--ink);
+  border: 1px solid var(--line-strong); border-radius: 8px;
+  padding: 6px 12px; cursor: pointer; white-space: nowrap;
+}
+
+/* Portada */
+.hero { padding-block: clamp(40px, 7vw, 88px); }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
+h1 { font-size: clamp(2.9rem, 9vw, 6.2rem); font-weight: 800; letter-spacing: -0.03em; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.btn {
+  display: inline-block; font: inherit; font-weight: 600; text-decoration: none;
+  padding: 14px 22px; border-radius: 10px; border: 2px solid var(--ink); cursor: pointer;
+  background: transparent; color: var(--ink);
+}
+.btn--hot { background: var(--heat); color: var(--on-heat); border-color: var(--heat); }
+.thermal {
+  position: relative;
+  aspect-ratio: 5 / 4;
+  max-width: 100%;
+  border-radius: 28px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 64% 46%, var(--thermal-1) 0%, var(--thermal-2) 11%, var(--heat) 27%, var(--thermal-3) 50%, transparent 74%),
+    radial-gradient(circle at 24% 72%, rgba(92, 196, 224, 0.55) 0%, transparent 46%),
+    var(--thermal-bg);
+}
+.thermal::after {
+  content: "";
+  position: absolute; left: 64%; top: 46%;
+  width: 56px; height: 56px; margin: -28px 0 0 -28px;
+  border: 2px solid #FFFFFF; border-radius: 50%;
+  box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.18);
+}
+.thermal span {
+  position: absolute; left: 18px; bottom: 16px;
+  font-family: var(--font-mono); font-size: 0.78rem; color: #EAF0F3; letter-spacing: 0.04em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .thermal { animation: drift 9s ease-in-out infinite alternate; background-size: 120% 120%; background-position: 50% 50%; }
+  @keyframes drift { from { background-position: 44% 56%; } to { background-position: 56% 44%; } }
+}
+
+/* Escena 1 y 2 */
+.question { font-family: var(--font-display); font-weight: 700; font-size: clamp(2.2rem, 6.4vw, 4.6rem); line-height: 1.05; max-width: 16ch; letter-spacing: -0.02em; text-wrap: balance; }
+.note { font-size: 1.2rem; max-width: 56ch; }
+
+/* Escena 4 */
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 8px; }
+.choice {
+  font: inherit; text-align: left; cursor: pointer; color: var(--ink);
+  background: var(--surface); border: 2px solid var(--line); border-radius: 16px;
+  padding: 22px 24px; display: flex; align-items: center; gap: 20px;
+}
+.choice .letter { font-family: var(--font-display); font-weight: 800; font-size: 3.4rem; line-height: 1; min-width: 1ch; }
+.choice .what { font-family: var(--font-display); font-weight: 700; font-size: 1.35rem; line-height: 1.15; }
+.choice small { display: block; font-family: var(--font-body); font-weight: 400; font-size: 0.92rem; color: var(--muted); margin-top: 4px; }
+.choice[data-final="a"][aria-pressed="true"] { border-color: var(--heat); background: var(--surface-2); }
+.choice[data-final="b"][aria-pressed="true"] { border-color: var(--cool); background: var(--surface-2); }
+.choice[data-final="a"] .letter { color: var(--heat); }
+.choice[data-final="b"] .letter { color: var(--cool); }
+.panel h3 { font-size: clamp(1.7rem, 3.6vw, 2.5rem); }
+.panel .kicker { font-family: var(--font-mono); font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 10px; display: block; }
+.panel[data-panel="a"] .kicker { color: var(--heat); }
+.panel[data-panel="b"] .kicker { color: var(--cool); }
+.tag-ill { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); margin-top: 20px; }
+
+/* Escena 5 */
+.sim { margin-top: 48px; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 20px; padding: clamp(18px, 3vw, 36px); }
+.sim h3 { font-size: 1.7rem; }
+.sim-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: clamp(20px, 3vw, 40px); margin-top: 20px; align-items: start; }
+.sim svg { display: block; width: 100%; height: auto; }
+.sim .body { fill: var(--surface-2); stroke: var(--line-strong); stroke-width: 2; }
+.sim .fin { stroke: var(--line-strong); stroke-width: 2; }
+.sim .lbl { fill: var(--muted); font-family: var(--font-mono); font-size: 13px; }
+.trace-box { margin-top: 8px; border-top: 1px dashed var(--line-strong); padding-top: 8px; }
+.trace-box .cap { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); }
+#trace { fill: none; stroke: var(--hot); stroke-width: 2.5; stroke-linejoin: round; }
+.readouts { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+.readout { font-family: var(--font-mono); font-size: 0.85rem; border: 1px solid var(--line-strong); border-radius: 8px; padding: 6px 12px; }
+.readout b { color: var(--ink); }
+.lanes { display: flex; flex-direction: column; gap: 14px; }
+.lane { border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; background: var(--surface); display: flex; flex-direction: column; gap: 8px; }
+.lane h4 { margin: 0; font-family: var(--font-display); font-size: 1.1rem; }
+.pill { align-self: flex-start; font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; border: 1.5px solid var(--line-strong); }
+.pill[data-s="warn"] { border-color: var(--cool); color: var(--cool); }
+.pill[data-s="bad"] { border-color: var(--heat); background: var(--heat); color: var(--on-heat); }
+.pill[data-s="ok"] { border-color: var(--cool); background: var(--cool); color: var(--bg); }
+.slider-row { margin-top: 24px; display: flex; flex-direction: column; gap: 10px; }
+.slider-row label { font-weight: 600; display: flex; justify-content: space-between; gap: 12px; }
+.slider-row output { font-family: var(--font-mono); }
+input[type="range"] { width: 100%; accent-color: var(--heat); height: 28px; }
+.scale { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
+
+/* Glosario */
+
+/* Datos */
+.caveat { margin-top: 28px; max-width: 62ch; color: var(--muted); font-size: 0.98rem; }
+
+/* Mensaje */
+.statement { background: var(--heat); color: var(--on-heat); border-top: none; }
+.statement p.big { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.9rem, 5.2vw, 3.6rem); line-height: 1.12; letter-spacing: -0.015em; max-width: 24ch; text-wrap: balance; }
+.statement .sub { margin-top: 24px; font-size: 1.2rem; max-width: 40ch; }
+.statement .eyebrow { color: var(--on-heat); }
+
+/* Fuentes */
+.refs { list-style: none; margin: 28px 0 0; padding: 0; counter-reset: ref; max-width: 80ch; }
+.refs li { counter-increment: ref; padding: 16px 0 16px 3rem; position: relative; border-top: 1px solid var(--line); }
+.refs li:last-child { border-bottom: 1px solid var(--line); }
+.refs li::before { content: counter(ref); position: absolute; left: 0; font-family: var(--font-mono); color: var(--heat); }
+footer { padding-block: 40px 56px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.95rem; }
+footer .wrap { display: flex; flex-direction: column; gap: 6px; }
+
+
+/* Pictogramas */
+.pic { display: inline-grid; place-items: center; width: var(--s, 64px); height: var(--s, 64px); flex: none; }
+.pic svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.pic--xs { --s: 22px; } .pic--xs svg { stroke-width: 4.6; }
+.pic--sm { --s: 38px; } .pic--sm svg { stroke-width: 3.6; }
+.pic--md { --s: 56px; }
+.pic--lg { --s: 80px; }
+.badge { position: relative; flex: none; width: var(--b, 112px); height: var(--b, 112px); border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 2px solid var(--line-strong); color: var(--ink); }
+.band--alt .badge { background: var(--bg); }
+.badge .pic { --s: 58%; }
+.badge .num { position: absolute; top: -4px; left: -4px; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-family: var(--font-mono); font-style: normal; font-size: 0.8rem; }
+.tile { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; min-width: 0; }
+.tile b { font-family: var(--font-display); font-size: 1.2rem; line-height: 1.15; }
+.tile small { color: var(--muted); font-size: 0.92rem; line-height: 1.35; max-width: 18ch; }
+.tile--heat .badge { color: var(--heat); border-color: var(--heat); }
+.tile--cool .badge { color: var(--cool); border-color: var(--cool); }
+.tiles { --b: 112px; margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 28px 16px; }
+.flow { --b: 112px; margin-top: 8px; display: flex; align-items: flex-start; gap: 10px; }
+.flow .tile { flex: 1 1 0; }
+.flow .arrow { flex: none; width: 36px; margin-top: calc(var(--b) / 2 - 8px); color: var(--line-strong); }
+.arrow svg { display: block; width: 100%; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Escena 1 */
+.hook { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-top: 8px; }
+.hook .arrow { margin: 0; width: 44px; }
+.ask { display: flex; align-items: center; gap: 14px; font-family: var(--font-display); font-weight: 700; font-size: clamp(1.4rem, 3vw, 2rem); line-height: 1.1; max-width: 16ch; }
+.ask .q { font-size: 4.2rem; color: var(--heat); line-height: 1; }
+/* Escena 2 */
+.cap-row { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; margin-top: 12px; }
+.relay { display: flex; align-items: center; }
+.relay .dot { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--bg); display: grid; place-items: center; }
+.relay .dot.bad { background: var(--heat); border-color: var(--heat); color: var(--on-heat); }
+.relay .dot.off { border-style: dashed; opacity: 0.55; }
+.relay .seg { width: clamp(14px, 4vw, 40px); height: 0; border-top: 2px solid var(--line-strong); }
+.relay .seg.off { border-top-style: dashed; opacity: 0.55; }
+/* Escena 3 */
+.eq { display: flex; align-items: flex-start; gap: clamp(10px, 2vw, 22px); flex-wrap: wrap; margin-top: 8px; }
+.eq .tile { --b: 96px; }
+.eq .op { font-family: var(--font-display); font-weight: 800; font-size: 2.4rem; color: var(--muted); margin-top: 20px; line-height: 1; }
+
+/* Escena 4 */
+.panel { margin-top: 28px; display: flex; flex-direction: column; gap: 28px; }
+.choice { flex-wrap: wrap; }
+.choice .pic { --s: 64px; }
+.choice[data-final="a"] .pic { color: var(--heat); }
+.choice[data-final="b"] .pic { color: var(--cool); }
+
+/* Escena 5 */
+.tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 3vw, 32px); margin-top: 24px; }
+.tool { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 20px; padding: 24px; min-width: 0; }
+.tool .badge { --b: 96px; color: var(--cool); border-color: var(--cool); background: var(--surface); }
+.tool h3 { font-size: 1.45rem; }
+.tool p { color: var(--muted); }
+.tool .like { margin-top: auto; padding-top: 8px; display: flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 600; font-size: 0.95rem; }
+.tool .like .pic { color: var(--heat); }
+.readout { display: inline-flex; align-items: center; gap: 8px; }
+.lane h4 { display: flex; align-items: center; gap: 10px; }
+.lane:first-child h4 .pic { color: var(--heat); }
+.lane:last-child h4 .pic { color: var(--cool); }
+
+/* Ciclo */
+.cy-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); gap: clamp(24px, 5vw, 64px); align-items: center; margin-top: 16px; }
+.cycle { container-type: inline-size; position: relative; width: min(100%, 480px); aspect-ratio: 1; margin-inline: auto; }
+.cycle .ring { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--line-strong); }
+.ring .track { fill: none; stroke: currentColor; stroke-width: 0.6; stroke-dasharray: 2 2; }
+.ring .arr { fill: currentColor; stroke: none; }
+.ring .orbit circle { fill: var(--heat); }
+.node { position: absolute; left: 50%; top: 50%; width: 22cqw; height: 22cqw; margin: -11cqw 0 0 -11cqw; transform: rotate(var(--a)) translateX(36cqw) rotate(calc(-1 * var(--a))); border-radius: 50%; background: var(--surface); border: 2px solid var(--line-strong); color: var(--ink); font: inherit; cursor: pointer; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1cqw; }
+.node .pic { --s: 9.5cqw; }
+.node .lbl { font-family: var(--font-display); font-weight: 700; font-size: clamp(0.72rem, 3.4cqw, 1rem); line-height: 1; }
+.node .num { position: absolute; left: 0; top: 0; width: clamp(18px, 5.4cqw, 26px); height: clamp(18px, 5.4cqw, 26px); border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-family: var(--font-mono); font-style: normal; font-size: clamp(0.65rem, 2.6cqw, 0.8rem); }
+.node[aria-pressed="true"] { border-color: var(--heat); background: var(--surface-2); box-shadow: 0 0 0 4px color-mix(in srgb, var(--heat) 22%, transparent); }
+.node[aria-pressed="true"] .pic { color: var(--heat); }
+.hub { position: absolute; inset: 30cqw; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--muted); font-family: var(--font-mono); font-size: clamp(0.72rem, 3.4cqw, 1rem); letter-spacing: 0.08em; }
+.hub .pic { --s: 38%; color: var(--line-strong); }
+.cy-info { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: clamp(20px, 3vw, 32px); }
+.cy-info .pic { color: var(--heat); }
+.cy-info h3 { font-size: clamp(1.8rem, 3.6vw, 2.6rem); }
+.cy-count { font-family: var(--font-mono); font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.cy-info p { max-width: 36ch; }
+@media (prefers-reduced-motion: no-preference) {
+  .ring .orbit { transform-origin: 50px 50px; animation: spin 18s linear infinite; }
+}
+
+/* Glosario */
+.gloss { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 28px 0 0; }
+.gloss .g { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.gloss dt { display: flex; align-items: center; gap: 14px; font-family: var(--font-display); font-weight: 700; font-size: 1.7rem; line-height: 1; }
+.gloss dt small { display: block; font-family: var(--font-mono); font-weight: 400; font-size: 0.74rem; color: var(--muted); letter-spacing: 0.02em; margin-top: 6px; line-height: 1.25; }
+.gloss dd { margin: 0; font-size: 1.05rem; color: var(--ink); }
+.gloss .pic { color: var(--heat); }
+
+/* Datos */
+.figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(16px, 3vw, 40px); margin-top: 28px; }
+.fig { background: var(--bg); border: 1px solid var(--line); border-radius: 22px; padding: clamp(20px, 3vw, 32px); display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.fig-top { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.fig .n { font-family: var(--font-display); font-weight: 800; font-size: clamp(3rem, 8vw, 5.2rem); line-height: 1; letter-spacing: -0.03em; white-space: nowrap; display: flex; flex-direction: column; }
+.fig .n small { font-family: var(--font-mono); font-weight: 400; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.fig--up .n, .fig--up .pic { color: var(--heat); }
+.fig--down .n, .fig--down .pic { color: var(--cool); }
+.fig .lab { font-weight: 600; font-size: 1.1rem; }
+.bars { display: flex; flex-direction: column; gap: 8px; }
+.bar { position: relative; height: 36px; border-radius: 9px; background: var(--surface-2); overflow: hidden; }
+.bar span { position: absolute; inset: 0 auto 0 0; border-radius: 9px; }
+.bar em { position: relative; display: block; font-style: normal; font-family: var(--font-mono); font-size: 0.82rem; line-height: 36px; padding-left: 12px; white-space: nowrap; }
+.bar--before span { background: var(--line-strong); }
+.bar--before em { color: var(--ink); }
+.fig--up .bar--after span { background: var(--heat); }
+.fig--down .bar--after span { background: var(--cool); }
+.bar--after em { color: var(--on-heat); }
+.fig .hint { color: var(--muted); font-size: 0.92rem; }
+
+/* Mensaje */
+.route { --b: 104px; display: flex; align-items: flex-start; gap: clamp(10px, 3vw, 28px); flex-wrap: wrap; margin-top: 36px; }
+.route .tile { color: var(--on-heat); }
+.route .badge { background: transparent; border-color: var(--on-heat); color: var(--on-heat); }
+.route .tile b { font-size: 1.05rem; }
+.route .tile small { color: var(--on-heat); opacity: 0.9; }
+.panel[hidden] { display: none; }
+.route .arrow { color: var(--on-heat); width: 44px; margin-top: calc(var(--b) / 2 - 8px); }
+
+/* Portada */
+.glance { list-style: none; margin: 4px 0 0; padding: 0; display: flex; gap: clamp(14px, 3vw, 28px); flex-wrap: wrap; }
+.glance li { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 0.82rem; color: var(--muted); }
+.glance .pic { color: var(--heat); }
+
+@media (max-width: 820px) {
+  .hero .wrap, .sim-grid, .cy-layout, .figs, .tools, .choices { grid-template-columns: minmax(0, 1fr); }
+  .gloss { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .brand { font-size: 1rem; }
+  .flow { --b: 88px; flex-wrap: wrap; justify-content: center; row-gap: 24px; }
+  .flow .arrow { display: none; }
+  .flow .tile { flex: 0 0 calc(50% - 10px); }
+  .tiles { --b: 88px; }
+  .route { --b: 88px; }
+  .route .arrow { width: 32px; }
+}
+@media (max-width: 560px) {
+  .gloss { grid-template-columns: minmax(0, 1fr); }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* v5: precisión, etiquetas y prueba */
+[hidden] { display: none !important; }
+body { margin: 0; }
+.legend-band { border-top: 1px solid var(--line); background: var(--surface); padding-block: 18px; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.legend-t { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; margin: 0; padding: 6px 12px 6px 10px; border-radius: 999px; border: 1.5px solid var(--line-strong); font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.3; color: var(--ink); background: var(--bg); }
+.chip--ill { border-style: dashed; }
+.chip--data { border-color: var(--cool); color: var(--cool); }
+.chip--lim { border-color: var(--heat); color: var(--heat); }
+.tool .limit { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding-top: 12px; border-top: 1px dashed var(--line-strong); font-size: 0.9rem; line-height: 1.4; color: var(--muted); }
+.tool .limit .pic { color: var(--heat); margin-top: 2px; }
+.tool .limit b { color: var(--ink); }
+.tool .like { margin-top: auto; }
+
+.views { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin-top: 8px; }
+.views-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(14px, 2.4vw, 28px); width: 100%; }
+.view { margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 18px; padding: 14px; }
+.view svg { width: 100%; height: auto; display: block; border-radius: 12px; }
+.view figcaption { display: flex; flex-direction: column; gap: 2px; font-size: 0.95rem; }
+.view figcaption span { color: var(--muted); }
+.view .vb { fill: var(--surface-2); stroke: var(--ink); stroke-width: 2; }
+.view .vf { stroke: var(--ink); stroke-width: 1.5; opacity: 0.5; }
+.view .lbl { font-family: var(--font-mono); font-size: 13px; fill: var(--muted); }
+.view .screen { fill: var(--thermal-bg); }
+.view .thermal-pump .vb { stroke: #0b1820; stroke-width: 1.5; fill: #17384a; }
+.view .thermal-pump .vm { fill: url(#tmotor); }
+.view .thermal-pump .vc { fill: #4a6f80; }
+.view .thermal-pump .vf { stroke: #0b1820; opacity: 0.45; }
+.view .cross { fill: none; stroke: #FFFFFF; stroke-width: 2; }
+.view .tl { font-family: var(--font-mono); font-size: 13px; fill: #E9F1F5; }
+.view .tl2 { font-family: var(--font-mono); font-size: 14px; fill: var(--muted); }
+.view .axis { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 4 5; }
+.view .tr-ok { fill: none; stroke: var(--cool); stroke-width: 2; stroke-linejoin: round; }
+.view .tr-bad { fill: none; stroke: var(--heat); stroke-width: 2; stroke-linejoin: round; }
+
+.types { --b: 96px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.types .tile small { max-width: 24ch; }
+.quiz { display: flex; flex-direction: column; gap: 16px; margin-top: 12px; }
+.case { margin: 0; min-width: 0; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.case legend { float: left; width: 100%; padding: 0; display: flex; gap: 12px; align-items: flex-start; font-weight: 600; font-size: 1.08rem; line-height: 1.35; }
+.case legend + * { clear: both; }
+.case .num { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 400; }
+.opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.opts button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line-strong); background: var(--bg); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; text-align: center; }
+.opts button:hover:not(:disabled) { border-color: var(--ink); }
+.opts button:disabled { cursor: default; }
+.opts button.is-right { border-color: var(--cool); background: color-mix(in srgb, var(--cool) 16%, var(--bg)); }
+.opts button.is-wrong { border-color: var(--heat); background: color-mix(in srgb, var(--heat) 14%, var(--bg)); }
+.fb { margin: 0; font-weight: 700; }
+.fb.ok { color: var(--cool); } .fb.no { color: var(--heat); }
+.fbtxt { margin: 0; color: var(--muted); }
+.quiz-foot { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.score { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; }
+.refs li { overflow-wrap: anywhere; }
+
+@media (max-width: 820px) {
+  .views-grid, .types, .opts { grid-template-columns: minmax(0, 1fr); }
+  .types { --b: 88px; }
+}
+</style>
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)} img{max-width:100%}</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#inicio">La máquina que avisa</a>
+    <nav class="nav" aria-label="Secciones">
+      <a href="#historia">Historia</a>
+      <a href="#finales">Dos finales</a>
+      <a href="#simulador">Simulador</a>
+      <a href="#ciclo">Ciclo</a>
+      <a href="#glosario">Glosario</a>
+      <a href="#prueba">Prueba</a>
+      <a href="#datos">Datos</a>
+      <a href="#fuentes">Fuentes</a>
+    </nav>
+    <button class="toggle" id="theme" type="button" aria-pressed="false">Modo oscuro</button>
+  </div>
+</header>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="m-gear" viewBox="0 0 140 140">
+      <circle cx="70" cy="70" r="62" stroke-width="12" stroke-dasharray="12.17 12.17"></circle>
+      <circle cx="70" cy="70" r="54"></circle>
+      <circle cx="70" cy="70" r="22"></circle>
+      <circle cx="70" cy="70" r="8"></circle>
+      <path d="M70 48V16M70 92V124M48 70H16M92 70H124"></path>
+    </symbol>
+    <symbol id="m-bearing" viewBox="0 0 140 140">
+      <circle cx="70" cy="70" r="64"></circle>
+      <circle cx="70" cy="70" r="40"></circle>
+      <circle cx="70" cy="70" r="26"></circle>
+      <circle cx="122" cy="70" r="9"></circle>
+      <circle cx="106.8" cy="106.8" r="9"></circle>
+      <circle cx="70" cy="122" r="9"></circle>
+      <circle cx="33.2" cy="106.8" r="9"></circle>
+      <circle cx="18" cy="70" r="9"></circle>
+      <circle cx="33.2" cy="33.2" r="9"></circle>
+      <circle cx="70" cy="18" r="9"></circle>
+      <circle cx="106.8" cy="33.2" r="9"></circle>
+    </symbol>
+    <symbol id="m-nut" viewBox="0 0 120 120">
+      <polygon points="114,60 87,106.8 33,106.8 6,60 33,13.2 87,13.2"></polygon>
+      <circle cx="60" cy="60" r="36"></circle>
+      <circle cx="60" cy="60" r="24"></circle>
+    </symbol>
+    <symbol id="m-spring" viewBox="0 0 60 200">
+      <path d="M30 4V20L8 34L52 52L8 70L52 88L8 106L52 124L8 142L30 156V196"></path>
+    </symbol>
+    <symbol id="m-flange" viewBox="0 0 220 90">
+      <rect x="0" y="30" width="220" height="30"></rect>
+      <rect x="88" y="8" width="14" height="74"></rect>
+      <rect x="106" y="8" width="14" height="74"></rect>
+      <circle cx="95" cy="19" r="3"></circle>
+      <circle cx="95" cy="71" r="3"></circle>
+      <circle cx="113" cy="19" r="3"></circle>
+      <circle cx="113" cy="71" r="3"></circle>
+    </symbol>
+    <symbol id="m-piston" viewBox="0 0 200 120">
+      <rect x="10" y="20" width="110" height="80" rx="6"></rect>
+      <rect x="60" y="26" width="22" height="68"></rect>
+      <rect x="82" y="54" width="98" height="12"></rect>
+      <circle cx="188" cy="60" r="8"></circle>
+    </symbol>
+    <symbol id="m-impeller" viewBox="0 0 140 140">
+      <circle cx="70" cy="70" r="64"></circle>
+      <circle cx="70" cy="70" r="14"></circle>
+      <path d="M70 56C88 48 92 28 78 7"></path>
+      <path d="M70 56C88 48 92 28 78 7" transform="rotate(60 70 70)"></path>
+      <path d="M70 56C88 48 92 28 78 7" transform="rotate(120 70 70)"></path>
+      <path d="M70 56C88 48 92 28 78 7" transform="rotate(180 70 70)"></path>
+      <path d="M70 56C88 48 92 28 78 7" transform="rotate(240 70 70)"></path>
+      <path d="M70 56C88 48 92 28 78 7" transform="rotate(300 70 70)"></path>
+    </symbol>
+    <symbol id="m-pulley" viewBox="0 0 250 140">
+      <circle cx="70" cy="70" r="64"></circle>
+      <circle cx="70" cy="70" r="52"></circle>
+      <circle cx="70" cy="70" r="14"></circle>
+      <circle cx="70" cy="70" r="6"></circle>
+      <path d="M70 56V18M70 84V122M56 70H18M84 70H122"></path>
+      <circle cx="190" cy="70" r="36"></circle>
+      <circle cx="190" cy="70" r="12"></circle>
+      <path d="M70 6L190 34M70 134L190 106"></path>
+    </symbol>
+    <symbol id="m-bolt" viewBox="0 0 200 60">
+      <rect x="2" y="6" width="22" height="48" rx="3"></rect>
+      <rect x="24" y="18" width="172" height="24"></rect>
+      <path d="M60 18l8 24M74 18l8 24M88 18l8 24M102 18l8 24M116 18l8 24M130 18l8 24M144 18l8 24M158 18l8 24M172 18l8 24"></path>
+    </symbol>
+    <symbol id="m-valve" viewBox="0 0 160 160">
+      <rect x="0" y="100" width="160" height="28"></rect>
+      <rect x="22" y="92" width="10" height="44"></rect>
+      <rect x="128" y="92" width="10" height="44"></rect>
+      <rect x="62" y="62" width="36" height="38"></rect>
+      <path d="M80 62V30"></path>
+      <ellipse cx="80" cy="24" rx="34" ry="8"></ellipse>
+    </symbol>
+    <symbol id="m-chain" viewBox="0 0 220 60">
+      <rect x="4" y="16" width="56" height="28" rx="14"></rect>
+      <rect x="56" y="16" width="56" height="28" rx="14"></rect>
+      <rect x="108" y="16" width="56" height="28" rx="14"></rect>
+      <rect x="160" y="16" width="56" height="28" rx="14"></rect>
+    </symbol>
+    <symbol id="m-cam" viewBox="0 0 140 140">
+      <path d="M70 6C110 6 134 40 130 72C126 108 96 134 62 130C28 126 8 100 10 66C12 30 36 6 70 6Z"></path>
+      <circle cx="60" cy="76" r="16"></circle>
+      <circle cx="60" cy="76" r="5"></circle>
+    </symbol>
+    <symbol id="p-glass" viewBox="0 0 64 64"><path d="M17 10h30l-4 44a5 5 0 0 1-5 5H26a5 5 0 0 1-5-5z"></path><path d="M19.5 26h25"></path></symbol>
+    <symbol id="p-fridge" viewBox="0 0 64 64"><rect x="16" y="6" width="32" height="52" rx="4"></rect><path d="M16 26h32M23 14v6M23 33v10"></path></symbol>
+    <symbol id="p-tank" viewBox="0 0 64 64"><path d="M14 16v32c0 3.9 8 7 18 7s18-3.1 18-7V16"></path><ellipse cx="32" cy="16" rx="18" ry="7"></ellipse><path d="M14 31c0 3.9 8 7 18 7s18-3.1 18-7"></path><path d="M22 55v5M42 55v5"></path></symbol>
+    <symbol id="p-pump" viewBox="0 0 64 64"><circle cx="30" cy="36" r="16"></circle><circle cx="30" cy="36" r="5"></circle><path d="M30 20V8H20M46 36h14M30 52v4M14 56h32"></path></symbol>
+    <symbol id="p-mixer" viewBox="0 0 64 64"><path d="M14 18h36v30a8 8 0 0 1-8 8H22a8 8 0 0 1-8-8z"></path><path d="M32 4v34M22 42h20M26 28l-4 6M38 28l4 6"></path></symbol>
+    <symbol id="p-filler" viewBox="0 0 64 64"><path d="M32 4v12"></path><path d="M26 16h12l-2 7h-8z"></path><path d="M28 30h8v6c5 2 8 6 8 12v10H20V48c0-6 3-10 8-12z"></path></symbol>
+    <symbol id="p-box" viewBox="0 0 64 64"><path d="M32 6l22 11v26L32 58 10 43V17z"></path><path d="M10 17l22 11 22-11M32 28v30"></path></symbol>
+    <symbol id="p-steam" viewBox="0 0 64 64"><path d="M18 56c-6-7 6-11 0-18s6-11 0-18"></path><path d="M32 56c-6-7 6-11 0-18s6-11 0-18"></path><path d="M46 56c-6-7 6-11 0-18s6-11 0-18"></path></symbol>
+    <symbol id="p-drop" viewBox="0 0 64 64"><path d="M32 6S14 27 14 40a18 18 0 0 0 36 0C50 27 32 6 32 6z"></path><path d="M23 41a9 9 0 0 0 8 9"></path></symbol>
+    <symbol id="p-dust" viewBox="0 0 64 64"><circle cx="18" cy="20" r="3.5"></circle><circle cx="40" cy="14" r="2.5"></circle><circle cx="48" cy="34" r="4.5"></circle><circle cx="24" cy="42" r="3"></circle><circle cx="40" cy="52" r="3.5"></circle><circle cx="12" cy="36" r="2"></circle><circle cx="32" cy="30" r="2"></circle></symbol>
+    <symbol id="p-thermo" viewBox="0 0 64 64"><path d="M26 12a6 6 0 0 1 12 0v26.5a11.5 11.5 0 1 1-12 0z"></path><path d="M32 22v24"></path><circle cx="32" cy="47" r="4.5"></circle><path d="M45 14h6M45 22h6M45 30h6"></path></symbol>
+    <symbol id="p-spray" viewBox="0 0 64 64"><path d="M18 30h20v24a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4z"></path><path d="M22 30v-8h12v8"></path><path d="M22 22h18l6 4"></path><circle cx="52" cy="14" r="1.8"></circle><circle cx="56" cy="22" r="1.8"></circle><circle cx="52" cy="30" r="1.8"></circle></symbol>
+    <symbol id="p-camera" viewBox="0 0 64 64"><path d="M6 22h40a4 4 0 0 1 4 4v22a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4z"></path><path d="M15 22l3-7h16l3 7"></path><circle cx="26" cy="37" r="8.5"></circle><circle cx="26" cy="37" r="3"></circle><path d="M55 30c3 3 3 9 0 12M60 26c5 5 5 17 0 22"></path></symbol>
+    <symbol id="p-wave" viewBox="0 0 64 64"><path d="M3 32h9l5-18 7 36 7-28 5 10h25"></path></symbol>
+    <symbol id="p-oil" viewBox="0 0 64 64"><path d="M12 28h26v26a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4z"></path><path d="M17 28v-6h16v6"></path><path d="M38 33l15-13h7"></path><path d="M12 36H8a3 3 0 0 0 0 6h4"></path><path d="M20 43l5 5 9-10"></path></symbol>
+    <symbol id="p-shield" viewBox="0 0 64 64"><path d="M32 5l20 8v16c0 14-9 24-20 29C21 53 12 43 12 29V13z"></path><path d="M22 31l7 7 13-14"></path></symbol>
+    <symbol id="p-stop" viewBox="0 0 64 64"><path d="M22 6h20l16 16v20L42 58H22L6 42V22z"></path><path d="M20 32h24"></path></symbol>
+    <symbol id="p-trash" viewBox="0 0 64 64"><path d="M12 18h40M25 18v-6h14v6"></path><path d="M17 18l3 38h24l3-38"></path><path d="M27 28v18M37 28v18"></path></symbol>
+    <symbol id="p-coin" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24"></circle><path d="M32 16v32M39 25c-1.5-3.5-14-4-14 3.5S39 34 39 41.5 26 47 24 41"></path></symbol>
+    <symbol id="p-calendar" viewBox="0 0 64 64"><rect x="8" y="12" width="48" height="44" rx="5"></rect><path d="M8 26h48M20 6v12M44 6v12"></path><path d="M22 41l7 7 13-13"></path></symbol>
+    <symbol id="p-swap" viewBox="0 0 64 64"><path d="M10 30a22 22 0 0 1 38-14"></path><path d="M48 6v11H37"></path><path d="M54 34a22 22 0 0 1-38 14"></path><path d="M16 58V47h11"></path></symbol>
+    <symbol id="p-warn" viewBox="0 0 64 64"><path d="M32 7L59 54H5z"></path><path d="M32 24v14M32 45v2"></path></symbol>
+    <symbol id="p-car" viewBox="0 0 64 64"><path d="M6 44v-8l6-3 8-11h22l9 11 9 3v8z"></path><path d="M23 33l4-7h14l5 7z"></path><circle cx="18" cy="46" r="6"></circle><circle cx="48" cy="46" r="6"></circle></symbol>
+    <symbol id="p-smoke" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"></circle><circle cx="32" cy="32" r="12"></circle><circle cx="32" cy="32" r="3"></circle><path d="M32 10V6M32 58v-4M10 32H6M58 32h-4"></path></symbol>
+    <symbol id="p-clock" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24"></circle><path d="M32 17v15l10 6"></path></symbol>
+    <symbol id="p-stopwatch" viewBox="0 0 64 64"><circle cx="32" cy="37" r="21"></circle><path d="M26 8h12M32 8v8M32 37V25M46 15l4-4"></path></symbol>
+    <symbol id="p-gauge" viewBox="0 0 64 64"><path d="M8 46a24 24 0 0 1 48 0"></path><path d="M32 46l11-15"></path><circle cx="32" cy="46" r="3"></circle><path d="M14 30l3 3M32 18v4M50 30l-3 3"></path></symbol>
+    <symbol id="p-plate" viewBox="0 0 64 64"><circle cx="34" cy="32" r="13"></circle><circle cx="34" cy="32" r="7"></circle><path d="M10 10v14a4 4 0 0 0 4 4v26"></path><path d="M58 10c-5 3-6 12 0 18v26"></path></symbol>
+    <symbol id="p-factory" viewBox="0 0 64 64"><path d="M6 56V32l14 8V32l14 8V14h12v42"></path><path d="M6 56h52"></path><path d="M52 56V30h6v26"></path><path d="M38 24h4M38 32h4"></path></symbol>
+    <symbol id="p-rust" viewBox="0 0 64 64"><path d="M32 6l20 12v28L32 58 12 46V18z"></path><path d="M24 20l7 9-6 6 9 9"></path><circle cx="44" cy="30" r="2"></circle><circle cx="20" cy="44" r="2"></circle></symbol>
+    <symbol id="p-check" viewBox="0 0 64 64"><path d="M14 34l12 12 24-26"></path></symbol>
+  </defs>
+</svg>
+
+<main>
+  <section class="hero" id="inicio">
+    <div class="deco spin-cw" aria-hidden="true" style="left:-70px;bottom:-90px;width:260px;height:260px"><svg viewBox="0 0 140 140"><use href="#m-gear"></use></svg></div>
+    <div class="deco spin-ccw" aria-hidden="true" style="left:160px;bottom:47px;width:150px;height:150px"><svg viewBox="0 0 140 140"><use href="#m-gear"></use></svg></div>
+    <div class="deco " aria-hidden="true" style="left:44%;top:-24px;width:250px;height:140px"><svg viewBox="0 0 250 140"><use href="#m-pulley"></use></svg></div>
+    <div class="wrap">
+      <div class="stack">
+        <p class="eyebrow">Mantenimiento en plantas de lácteos y bebidas</p>
+        <h1>La máquina que avisa</h1>
+        <p class="lead">Cómo escuchar a una máquina antes de que falle.</p>
+        <ul class="glance" aria-label="Lo que vas a ver">
+          <li><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-camera"></use></svg></span><span>Calor</span></li>
+          <li><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-wave"></use></svg></span><span>Vibración</span></li>
+          <li><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-oil"></use></svg></span><span>Lubricante H1</span></li>
+          <li><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-shield"></use></svg></span><span>Inocuidad</span></li>
+        </ul>
+        <div class="cta">
+          <a class="btn btn--hot" href="#historia">Empezar la historia</a>
+          <a class="btn" href="#simulador">Probar el simulador</a>
+        </div>
+      </div>
+      <div class="thermal" role="img" aria-label="Imagen térmica ilustrativa de un motor con un punto caliente marcado en su centro"><span>MOTOR · PUNTO CALIENTE · ILUSTRATIVO</span></div>
+    </div>
+  </section>
+
+  <section class="legend-band" aria-label="Cómo leer esta página">
+    <div class="wrap legend">
+      <p class="legend-t">Cómo leer esta página</p>
+      <p class="chip chip--ill"><span class="pic pic--xs" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-gauge"></use></svg></span>Ilustrativo · ejemplo o simulación, no una medición</p>
+      <p class="chip chip--data"><span class="pic pic--xs" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-check"></use></svg></span>Dato de estudio · viene de una fuente citada</p>
+      <p class="chip chip--lim"><span class="pic pic--xs" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-warn"></use></svg></span>Límite · lo que la técnica no garantiza</p>
+    </div>
+  </section>
+
+  <section class="band band--alt" id="historia">
+    <div class="deco " aria-hidden="true" style="right:-50px;top:-30px;width:220px;height:220px"><svg viewBox="0 0 140 140"><use href="#m-bearing"></use></svg></div>
+    <div class="deco " aria-hidden="true" style="left:-24px;bottom:60px;width:120px;height:120px"><svg viewBox="0 0 120 120"><use href="#m-nut"></use></svg></div>
+    <div class="wrap stack" style="gap:64px">
+      <div class="stack">
+        <p class="eyebrow">Escena 1 · El gancho</p>
+        <p class="question">Abres la nevera. Sirves un vaso de leche.</p>
+        <div class="hook">
+          <span class="badge" style="--b:150px"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-fridge"></use></svg></span></span><span class="arrow" aria-hidden="true"><svg viewBox="0 0 40 16"><path d="M2 8h32M27 2l7 6-7 6"></path></svg></span><span class="badge" style="--b:150px"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-glass"></use></svg></span></span>
+          <p class="ask"><span class="q" aria-hidden="true">?</span><span>¿Qué tuvo que salir bien?</span></p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <p class="eyebrow">Escena 2 · El viaje</p>
+        <h2>Cinco máquinas, una sola cadena</h2>
+        <div class="flow" role="list"><div class="tile " role="listitem"><span class="badge"><i class="num">1</i><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-tank"></use></svg></span></span><b>Tanque</b><small>Guarda</small></div><span class="arrow" aria-hidden="true"><svg viewBox="0 0 40 16"><path d="M2 8h32M27 2l7 6-7 6"></path></svg></span><div class="tile " role="listitem"><span class="badge"><i class="num">2</i><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-pump"></use></svg></span></span><b>Bomba</b><small>Mueve</small></div><span class="arrow" aria-hidden="true"><svg viewBox="0 0 40 16"><path d="M2 8h32M27 2l7 6-7 6"></path></svg></span><div class="tile " role="listitem"><span class="badge"><i class="num">3</i><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-mixer"></use></svg></span></span><b>Mezclador</b><small>Une</small></div><span class="arrow" aria-hidden="true"><svg viewBox="0 0 40 16"><path d="M2 8h32M27 2l7 6-7 6"></path></svg></span><div class="tile " role="listitem"><span class="badge"><i class="num">4</i><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-filler"></use></svg></span></span><b>Llenadora</b><small>Llena</small></div><span class="arrow" aria-hidden="true"><svg viewBox="0 0 40 16"><path d="M2 8h32M27 2l7 6-7 6"></path></svg></span><div class="tile " role="listitem"><span class="badge"><i class="num">5</i><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-box"></use></svg></span></span><b>Empacadora</b><small>Empaca</small></div></div>
+        <div class="cap-row">
+          <div class="relay" aria-hidden="true"><span class="dot"><span class="pic pic--xs" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-check"></use></svg></span></span><span class="seg"></span><span class="dot bad"><span class="pic pic--xs" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-stop"></use></svg></span></span><span class="seg off"></span><span class="dot off"></span><span class="seg off"></span><span class="dot off"></span><span class="seg off"></span><span class="dot off"></span></div>
+          <p class="note">Si una falla, toda la línea se detiene.</p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <p class="eyebrow">Escena 3 · El entorno hostil</p>
+        <h2>Un lugar duro para una máquina</h2>
+        <div class="tiles" role="list"><div class="tile tile--heat" role="listitem"><span class="badge"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-steam"></use></svg></span></span><b>Vapor</b></div><div class="tile tile--heat" role="listitem"><span class="badge"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-drop"></use></svg></span></span><b>Humedad</b></div><div class="tile tile--heat" role="listitem"><span class="badge"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-dust"></use></svg></span></span><b>Partículas</b></div><div class="tile tile--heat" role="listitem"><span class="badge"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-thermo"></use></svg></span></span><b>Temperatura</b><small>Cambios bruscos</small></div><div class="tile tile--heat" role="listitem"><span class="badge"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-spray"></use></svg></span></span><b>Químicos</b><small>De limpieza</small></div></div>
+        <div class="eq" role="img" aria-label="Un carro más agua salada da como resultado óxido: el desgaste avanza sin ruido">
+          <div class="tile " role="listitem"><span class="badge"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-car"></use></svg></span></span><b>Carro</b></div><span class="op" aria-hidden="true">+</span><div class="tile " role="listitem"><span class="badge"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-drop"></use></svg></span></span><b>Agua salada</b></div><span class="op" aria-hidden="true">=</span><div class="tile tile--heat" role="listitem"><span class="badge"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-rust"></use></svg></span></span><b>Óxido</b><small>Sin hacer ruido</small></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="finales">
+    <div class="deco " aria-hidden="true" style="right:-60px;top:24px;width:300px;height:123px"><svg viewBox="0 0 220 90"><use href="#m-flange"></use></svg></div>
+    <div class="deco " aria-hidden="true" style="left:-8px;top:40px;width:44px;height:147px"><svg viewBox="0 0 60 200"><use href="#m-spring"></use></svg></div>
+    <div class="wrap stack">
+      <p class="eyebrow">Escena 4 · Dos futuros</p>
+      <h2>De noche, la bomba empieza a calentarse. ¿Qué haces?</h2>
+      <div class="choices" role="group" aria-label="Elige qué hacer">
+        <button class="choice" type="button" data-final="a" aria-pressed="true">
+          <span class="letter">A</span><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-stop"></use></svg></span>
+          <span class="what">Esperar a que se rompa<small>Mantenimiento correctivo</small></span>
+        </button>
+        <button class="choice" type="button" data-final="b" aria-pressed="false">
+          <span class="letter">B</span><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-wave"></use></svg></span>
+          <span class="what">Escuchar a la máquina a tiempo<small>Mantenimiento basado en condición</small></span>
+        </button>
+      </div>
+
+      <div class="panel" data-panel="a" aria-live="polite">
+        <div>
+          <span class="kicker">Final A</span>
+          <h3>La bomba se rompe en plena producción</h3>
+          <p class="tag-ill">Caso ilustrativo, no una planta real.</p>
+        </div>
+        <div class="tiles" role="list"><div class="tile tile--heat" role="listitem"><span class="badge"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-stop"></use></svg></span></span><b>Paro imprevisto</b><small>La línea se detiene</small></div><div class="tile tile--heat" role="listitem"><span class="badge"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-trash"></use></svg></span></span><b>Producto perdido</b><small>Se tira materia prima</small></div><div class="tile tile--heat" role="listitem"><span class="badge"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-warn"></use></svg></span></span><b>Riesgo sanitario</b><small>Puede perderse la inocuidad</small></div><div class="tile tile--heat" role="listitem"><span class="badge"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-coin"></use></svg></span></span><b>Reparación cara</b><small>El costo llega al precio</small></div></div>
+      </div>
+
+      <div class="panel" data-panel="b" hidden>
+        <div>
+          <span class="kicker">Final B</span>
+          <h3>El técnico detecta el problema antes de la falla</h3>
+          <p class="tag-ill">Caso ilustrativo, no una planta real.</p>
+        </div>
+        <div class="flow" role="list"><div class="tile tile--cool" role="listitem"><span class="badge"><i class="num">1</i><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-camera"></use></svg></span></span><b>Cámara térmica</b><small>Ve un punto caliente</small></div><span class="arrow" aria-hidden="true"><svg viewBox="0 0 40 16"><path d="M2 8h32M27 2l7 6-7 6"></path></svg></span><div class="tile tile--cool" role="listitem"><span class="badge"><i class="num">2</i><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-wave"></use></svg></span></span><b>Sensor</b><small>Siente otra vibración</small></div><span class="arrow" aria-hidden="true"><svg viewBox="0 0 40 16"><path d="M2 8h32M27 2l7 6-7 6"></path></svg></span><div class="tile tile--cool" role="listitem"><span class="badge"><i class="num">3</i><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-calendar"></use></svg></span></span><b>Parada programada</b><small>Se cambia la pieza</small></div><span class="arrow" aria-hidden="true"><svg viewBox="0 0 40 16"><path d="M2 8h32M27 2l7 6-7 6"></path></svg></span><div class="tile tile--cool" role="listitem"><span class="badge"><i class="num">4</i><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-glass"></use></svg></span></span><b>Leche en tu vaso</b><small>Producción continua</small></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band--alt" id="simulador">
+    <div class="deco " aria-hidden="true" style="right:-30px;top:16px;width:260px;height:156px"><svg viewBox="0 0 200 120"><use href="#m-piston"></use></svg></div>
+    <div class="deco spin-cw" aria-hidden="true" style="left:-60px;bottom:-50px;width:200px;height:200px"><svg viewBox="0 0 140 140"><use href="#m-bearing"></use></svg></div>
+    <div class="wrap stack">
+      <p class="eyebrow">Escena 5 · Cómo se escucha a una máquina</p>
+      <h2>Dos formas de vigilar el desgaste y un cuidado sanitario</h2>
+      <div class="tools">
+        <article class="tool"><span class="badge"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-camera"></use></svg></span></span><h3>Termografía infrarroja</h3><p>Una cámara que ve el calor y marca zonas más calientes de lo normal.</p><p class="like"><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-smoke"></use></svg></span><span>Como un detector de humo</span></p><p class="limit"><span class="pic pic--xs" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-warn"></use></svg></span><span><b>Límite:</b> mide la temperatura de la superficie y hay que interpretarla con criterio.</span></p></article>
+        <article class="tool"><span class="badge"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-wave"></use></svg></span></span><h3>Análisis de vibraciones</h3><p>Un sensor que siente si el motor tiembla distinto.</p><p class="like"><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-car"></use></svg></span><span>Como el ruido raro del carro, pero medido</span></p><p class="limit"><span class="pic pic--xs" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-warn"></use></svg></span><span><b>Límite:</b> señala anomalías, no todas las fallas; algunas aparecen sin aviso.</span></p></article>
+        <article class="tool"><span class="badge"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-oil"></use></svg></span></span><h3>Lubricante grado H1</h3><p>Aceite registrado para contacto accidental y mínimo con alimentos.</p><p class="like"><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-plate"></use></svg></span><span>Como un material apto para alimentos, pero con condiciones</span></p><p class="limit"><span class="pic pic--xs" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-warn"></use></svg></span><span><b>Límite:</b> solo para contacto incidental, dentro de lo que fijan la norma y el fabricante.</span></p></article>
+      </div>
+
+      <div class="views">
+        <p class="chip chip--ill"><span class="pic pic--xs" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-gauge"></use></svg></span>Ilustrativo</p>
+        <h3>Una bomba, dos miradas</h3>
+        <div class="views-grid">
+          <figure class="view">
+            <svg viewBox="0 0 520 250" role="img" aria-label="Dibujo de una bomba industrial con su motor eléctrico, tal como se ve a simple vista.">
+              <g class="plain">
+              <rect class="vb" x="24" y="206" width="346" height="14" rx="4"></rect>
+              <rect class="vb vm" x="24" y="90" width="230" height="96" rx="14"></rect>
+              <line class="vf" x1="62" y1="90" x2="62" y2="186"></line><line class="vf" x1="100" y1="90" x2="100" y2="186"></line><line class="vf" x1="138" y1="90" x2="138" y2="186"></line><line class="vf" x1="176" y1="90" x2="176" y2="186"></line><line class="vf" x1="214" y1="90" x2="214" y2="186"></line>
+              <rect class="vb vc" x="254" y="124" width="34" height="28" rx="4"></rect>
+              <rect class="vb vp" x="334" y="22" width="32" height="56"></rect>
+              <circle class="vb vp" cx="350" cy="138" r="72"></circle>
+              <circle class="vb vp" cx="350" cy="138" r="26"></circle>
+              </g>
+              <text class="lbl" x="130" y="60" text-anchor="middle">motor</text>
+              <text class="lbl" x="350" y="14" text-anchor="middle">bomba</text>
+            </svg>
+            <figcaption><b>A simple vista</b><span>Todo parece normal.</span></figcaption>
+          </figure>
+          <figure class="view">
+            <svg viewBox="0 0 520 250" role="img" aria-label="La misma bomba vista como una imagen térmica ilustrativa: el motor aparece más caliente cerca del rodamiento.">
+              <defs>
+                <linearGradient id="tmotor" x1="0" x2="1"><stop offset="0" stop-color="#1f5d7a"></stop><stop offset="0.7" stop-color="#3a6f86"></stop><stop offset="1" stop-color="#8c4a2f"></stop></linearGradient>
+                <radialGradient id="thot"><stop offset="0" stop-color="#FFE7A8"></stop><stop offset="0.25" stop-color="#FFB347"></stop><stop offset="0.6" stop-color="#C2410C" stop-opacity="0.9"></stop><stop offset="1" stop-color="#8B2E1C" stop-opacity="0"></stop></radialGradient>
+              </defs>
+              <rect class="screen" x="0" y="0" width="520" height="250" rx="14"></rect>
+              <g class="thermal-pump">
+              <rect class="vb" x="24" y="206" width="346" height="14" rx="4"></rect>
+              <rect class="vb vm" x="24" y="90" width="230" height="96" rx="14"></rect>
+              <line class="vf" x1="62" y1="90" x2="62" y2="186"></line><line class="vf" x1="100" y1="90" x2="100" y2="186"></line><line class="vf" x1="138" y1="90" x2="138" y2="186"></line><line class="vf" x1="176" y1="90" x2="176" y2="186"></line><line class="vf" x1="214" y1="90" x2="214" y2="186"></line>
+              <rect class="vb vc" x="254" y="124" width="34" height="28" rx="4"></rect>
+              <rect class="vb vp" x="334" y="22" width="32" height="56"></rect>
+              <circle class="vb vp" cx="350" cy="138" r="72"></circle>
+              <circle class="vb vp" cx="350" cy="138" r="26"></circle>
+              </g>
+              <circle cx="236" cy="138" r="56" fill="url(#thot)"></circle>
+              <g class="cross"><circle cx="236" cy="138" r="12"></circle><path d="M236 114v10M236 152v10M212 138h10M250 138h10"></path></g>
+              <text class="tl" x="236" y="84" text-anchor="middle">punto caliente</text>
+              <rect x="470" y="40" width="14" height="150" rx="3" fill="url(#tscale)"></rect>
+              <defs><linearGradient id="tscale" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FFE7A8"></stop><stop offset="0.4" stop-color="#E8833A"></stop><stop offset="0.75" stop-color="#8B2E1C"></stop><stop offset="1" stop-color="#1f5d7a"></stop></linearGradient></defs>
+              <text class="tl" x="477" y="32" text-anchor="middle">+</text><text class="tl" x="477" y="208" text-anchor="middle">−</text>
+            </svg>
+            <figcaption><b>Con cámara térmica</b><span>Una zona se ve más caliente que el resto.</span></figcaption>
+          </figure>
+          <figure class="view">
+            <svg viewBox="0 0 520 190" role="img" aria-label="Dos registros de vibración ilustrativos: uno regular y de poca amplitud para un rodamiento sano, y otro irregular, con picos, para un rodamiento desgastado.">
+              <line class="axis" x1="0" y1="50" x2="520" y2="50"></line>
+              <line class="axis" x1="0" y1="145" x2="520" y2="145"></line>
+              <path class="tr-ok" d="M0 49.4 L4 53.0 L8 54.5 L12 54.9 L16 52.5 L20 47.6 L24 44.2 L28 44.8 L32 45.0 L36 48.5 L40 54.0 L44 55.2 L48 55.9 L52 52.8 L56 49.8 L60 46.1 L64 46.2 L68 47.6 L72 49.0 L76 51.6 L80 52.8 L84 51.7 L88 52.2 L92 50.4 L96 48.2 L100 46.6 L104 48.4 L108 48.6 L112 51.1 L116 53.4 L120 54.2 L124 54.1 L128 50.8 L132 48.6 L136 45.3 L140 45.7 L144 47.4 L148 49.3 L152 53.1 L156 55.3 L160 56.3 L164 52.1 L168 48.7 L172 45.0 L176 44.8 L180 46.2 L184 49.1 L188 52.4 L192 53.8 L196 54.2 L200 52.1 L204 50.6 L208 48.8 L212 48.5 L216 48.3 L220 48.6 L224 51.7 L228 53.2 L232 53.6 L236 52.1 L240 50.6 L244 47.3 L248 46.9 L252 46.3 L256 47.5 L260 50.1 L264 54.9 L268 56.6 L272 53.6 L276 51.8 L280 47.1 L284 43.8 L288 43.8 L292 47.2 L296 51.1 L300 52.6 L304 55.3 L308 53.1 L312 52.0 L316 48.4 L320 47.7 L324 47.7 L328 47.8 L332 50.8 L336 51.0 L340 51.4 L344 52.5 L348 50.2 L352 49.0 L356 47.9 L360 47.4 L364 46.7 L368 48.1 L372 52.3 L376 53.2 L380 55.4 L384 53.9 L388 49.8 L392 46.6 L396 44.5 L400 45.1 L404 47.7 L408 51.6 L412 55.0 L416 56.8 L420 54.3 L424 50.8 L428 48.0 L432 44.9 L436 45.2 L440 48.7 L444 50.4 L448 52.5 L452 52.1 L456 52.3 L460 51.1 L464 48.1 L468 48.2 L472 47.9 L476 47.4 L480 50.1 L484 51.5 L488 53.3 L492 52.7 L496 52.2 L500 49.8 L504 45.7 L508 44.4 L512 46.4 L516 49.7 L520 51.8"></path>
+              <path class="tr-bad" transform="translate(0 95)" d="M0 49.2 L4 54.6 L8 61.1 L12 58.1 L16 55.0 L20 46.2 L24 37.7 L28 37.1 L32 38.1 L36 47.6 L40 54.2 L44 59.5 L48 60.8 L52 57.7 L56 47.2 L60 42.0 L64 41.8 L68 45.2 L72 48.0 L76 51.8 L80 57.5 L84 53.5 L88 50.9 L92 62.6 L96 23.2 L100 56.3 L104 39.5 L108 48.6 L112 49.8 L116 56.0 L120 58.7 L124 56.3 L128 52.4 L132 43.5 L136 38.0 L140 37.3 L144 43.4 L148 50.0 L152 57.5 L156 63.2 L160 61.2 L164 54.0 L168 47.9 L172 41.1 L176 37.5 L180 42.5 L184 48.8 L188 56.5 L192 59.0 L196 56.3 L200 51.5 L204 60.7 L208 23.3 L212 59.0 L216 39.6 L220 48.4 L224 49.8 L228 55.6 L232 57.0 L236 54.6 L240 52.0 L244 44.5 L248 42.7 L252 42.0 L256 45.9 L260 52.1 L264 60.5 L268 64.1 L272 59.5 L276 53.4 L280 42.0 L284 39.1 L288 38.3 L292 44.9 L296 52.2 L300 56.8 L304 60.3 L308 59.7 L312 46.8 L316 60.4 L320 19.7 L324 54.2 L328 38.8 L332 50.6 L336 51.3 L340 53.9 L344 54.4 L348 54.4 L352 47.2 L356 45.5 L360 44.1 L364 46.3 L368 49.5 L372 54.9 L376 56.9 L380 59.1 L384 56.0 L388 51.9 L392 44.9 L396 36.4 L400 37.1 L404 43.3 L408 51.9 L412 60.3 L416 63.1 L420 58.2 L424 45.3 L428 57.4 L432 17.5 L436 54.1 L440 42.6 L444 51.6 L448 55.3 L452 57.4 L456 56.2 L460 49.8 L464 50.1 L468 46.8 L472 46.6 L476 47.7 L480 49.0 L484 52.9 L488 54.4 L492 57.2 L496 51.7 L500 46.5 L504 41.6 L508 38.3 L512 40.6 L516 45.1 L520 52.8"></path>
+              <text class="tl2" x="8" y="22">Rodamiento sano</text>
+              <text class="tl2" x="8" y="117">Rodamiento desgastado</text>
+            </svg>
+            <figcaption><b>Registro de vibración</b><span>La señal cambia: más amplitud y picos.</span></figcaption>
+          </figure>
+        </div>
+        <p class="tag-ill">Imágenes ilustrativas hechas para explicar la idea. No son datos experimentales ni una máquina real.</p>
+      </div>
+
+      <div class="sim">
+        <h3>Simulador: el rodamiento de la bomba</h3>
+        <p class="chip chip--ill"><span class="pic pic--xs" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-gauge"></use></svg></span>Ilustrativo</p>
+        <p class="lead" style="margin-top:8px">Mueve el control y mira qué ve cada planta mientras el rodamiento se desgasta.</p>
+        <div class="sim-grid">
+          <div>
+            <svg id="pump" viewBox="0 0 520 250" role="img" aria-label="Esquema de una bomba con motor eléctrico. El punto de color en el rodamiento cambia de azul a naranja a medida que aumenta el desgaste.">
+              <defs>
+                <radialGradient id="glow">
+                  <stop offset="0" style="stop-color:var(--hot)" stop-opacity="1"></stop>
+                  <stop offset="1" style="stop-color:var(--hot)" stop-opacity="0"></stop>
+                </radialGradient>
+              </defs>
+              <rect class="body" x="24" y="206" width="346" height="14" rx="4"></rect>
+              <rect class="body" x="24" y="90" width="230" height="96" rx="14"></rect>
+              <line class="fin" x1="62" y1="90" x2="62" y2="186"></line>
+              <line class="fin" x1="100" y1="90" x2="100" y2="186"></line>
+              <line class="fin" x1="138" y1="90" x2="138" y2="186"></line>
+              <line class="fin" x1="176" y1="90" x2="176" y2="186"></line>
+              <line class="fin" x1="214" y1="90" x2="214" y2="186"></line>
+              <rect class="body" x="254" y="124" width="34" height="28" rx="4"></rect>
+              <rect class="body" x="334" y="22" width="32" height="56"></rect>
+              <circle class="body" cx="350" cy="138" r="72"></circle>
+              <circle class="body" cx="350" cy="138" r="26"></circle>
+              <circle id="spot" cx="236" cy="138" r="40" fill="url(#glow)"></circle>
+              <line class="fin" x1="236" y1="64" x2="236" y2="108"></line>
+              <text class="lbl" x="236" y="56" text-anchor="middle">rodamiento del motor</text>
+            </svg>
+            <div class="trace-box">
+              <svg viewBox="0 0 520 80" role="img" aria-label="Línea de vibración del motor; se hace más irregular cuando aumenta el desgaste">
+                <line x1="0" y1="40" x2="520" y2="40" stroke="var(--line-strong)" stroke-width="1" stroke-dasharray="4 5"></line>
+                <path id="trace" d="M0 40 L520 40"></path>
+              </svg>
+              <p class="cap">Vibración registrada por el sensor</p>
+            </div>
+            <div class="readouts">
+              <p class="readout"><span class="pic pic--xs" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-thermo"></use></svg></span> Calor: <b id="rHeat">Normal</b></p>
+              <p class="readout"><span class="pic pic--xs" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-wave"></use></svg></span> Vibración: <b id="rVib">Normal</b></p>
+            </div>
+          </div>
+          <div class="lanes" aria-live="polite">
+            <div class="lane">
+              <h4><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-stop"></use></svg></span>Planta A · Espera a que falle</h4>
+              <span class="pill" id="pillA" data-s="">Normal</span>
+              <p id="txtA"></p>
+            </div>
+            <div class="lane">
+              <h4><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-shield"></use></svg></span>Planta B · Escucha a la máquina</h4>
+              <span class="pill" id="pillB" data-s="">Normal</span>
+              <p id="txtB"></p>
+            </div>
+          </div>
+        </div>
+        <div class="slider-row">
+          <label for="wear"><span>Desgaste del rodamiento</span><output id="wearOut" for="wear">40 %</output></label>
+          <input id="wear" type="range" min="0" max="100" value="40" step="1">
+          <div class="scale"><span>Nuevo</span><span>Muy desgastado</span><span>Falla</span></div>
+        </div>
+        <p class="tag-ill">Simulación ilustrativa: los porcentajes no son mediciones de una máquina real. En una planta real no todas las fallas avisan y el tiempo de anticipación varía.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="ciclo">
+    <div class="deco spin-ccw" aria-hidden="true" style="right:-60px;top:-60px;width:240px;height:240px"><svg viewBox="0 0 140 140"><use href="#m-gear"></use></svg></div>
+    <div class="deco " aria-hidden="true" style="left:16px;bottom:24px;width:90px;height:90px"><svg viewBox="0 0 120 120"><use href="#m-nut"></use></svg></div>
+    <div class="wrap stack">
+      <p class="eyebrow">Escena 6 · El desenlace</p>
+      <h2>Un ciclo que se repite</h2>
+      <div class="cy-layout">
+        <div class="cycle">
+          <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="track" cx="50" cy="50" r="36"></circle>
+          <path class="arr" d="M-2.6 -2.4L2.8 0L-2.6 2.4z" transform="translate(71.16 20.88) rotate(36)"></path>
+          <path class="arr" d="M-2.6 -2.4L2.8 0L-2.6 2.4z" transform="translate(84.24 61.12) rotate(108)"></path>
+          <path class="arr" d="M-2.6 -2.4L2.8 0L-2.6 2.4z" transform="translate(50 86) rotate(180)"></path>
+          <path class="arr" d="M-2.6 -2.4L2.8 0L-2.6 2.4z" transform="translate(15.76 61.12) rotate(252)"></path>
+          <path class="arr" d="M-2.6 -2.4L2.8 0L-2.6 2.4z" transform="translate(28.84 20.88) rotate(324)"></path>
+          <g class="orbit"><circle cx="50" cy="14" r="2.3"></circle></g>
+        </svg>
+          <button class="node" type="button" style="--a:-90deg" aria-pressed="true" aria-label="Paso 1: Medir"><i class="num">1</i><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-camera"></use></svg></span><span class="lbl">Medir</span></button>
+          <button class="node" type="button" style="--a:-18deg" aria-pressed="false" aria-label="Paso 2: Detectar"><i class="num">2</i><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-warn"></use></svg></span><span class="lbl">Detectar</span></button>
+          <button class="node" type="button" style="--a:54deg" aria-pressed="false" aria-label="Paso 3: Programar"><i class="num">3</i><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-calendar"></use></svg></span><span class="lbl">Programar</span></button>
+          <button class="node" type="button" style="--a:126deg" aria-pressed="false" aria-label="Paso 4: Cambiar"><i class="num">4</i><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-swap"></use></svg></span><span class="lbl">Cambiar</span></button>
+          <button class="node" type="button" style="--a:198deg" aria-pressed="false" aria-label="Paso 5: Producir"><i class="num">5</i><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-glass"></use></svg></span><span class="lbl">Producir</span></button>
+          <div class="hub" aria-hidden="true"><span class="pic"><svg viewBox="0 0 140 140"><use href="#m-gear"></use></svg></span><b>CBM</b></div>
+        </div>
+        <div class="cy-info" aria-live="polite">
+          <span class="pic pic--lg" aria-hidden="true"><svg viewBox="0 0 64 64"><use id="cyUse" href="#p-camera"></use></svg></span>
+          <p class="cy-count" id="cyCount">Paso 1 de 5</p>
+          <h3 id="cyTitle">Medir</h3>
+          <p id="cyText"></p>
+          <button class="btn btn--hot" type="button" id="cyNext">Siguiente paso</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band--alt" id="glosario">
+    <div class="deco " aria-hidden="true" style="right:20px;top:24px;width:110px;height:110px"><svg viewBox="0 0 120 120"><use href="#m-nut"></use></svg></div>
+    <div class="deco spin-ccw" aria-hidden="true" style="left:-70px;bottom:-70px;width:200px;height:200px"><svg viewBox="0 0 140 140"><use href="#m-gear"></use></svg></div>
+    <div class="wrap stack">
+      <p class="eyebrow">Glosario sin jerga</p>
+      <h2>Las siglas, en palabras sencillas</h2>
+      <dl class="gloss">
+        <div class="g"><dt><span class="pic pic--md" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-gauge"></use></svg></span><span>CBM<small>Mantenimiento basado en condición</small></span></dt><dd>Revisar según lo que dicen los sensores, no el calendario.</dd></div>
+        <div class="g"><dt><span class="pic pic--md" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-camera"></use></svg></span><span>Termografía<small>Cámara que ve el calor</small></span></dt><dd>Muestra zonas más calientes de lo normal. Puede alertar de un problema eléctrico o mecánico.</dd></div>
+        <div class="g"><dt><span class="pic pic--md" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-clock"></use></svg></span><span>MTBF<small>Tiempo medio entre fallas</small></span></dt><dd>Promedio de tiempo entre fallas. Más alto, mejor. No es una garantía.</dd></div>
+        <div class="g"><dt><span class="pic pic--md" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-stopwatch"></use></svg></span><span>MTTR<small>Tiempo medio de reparación</small></span></dt><dd>Cuánto tarda en volver a funcionar. Más bajo, mejor.</dd></div>
+        <div class="g"><dt><span class="pic pic--md" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-oil"></use></svg></span><span>H1<small>Lubricante grado H1</small></span></dt><dd>Lubricante permitido para contacto accidental y mínimo con alimentos. Tiene condiciones de uso.</dd></div>
+        <div class="g"><dt><span class="pic pic--md" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-spray"></use></svg></span><span>CIP<small>Limpieza en sitio</small></span></dt><dd>Lavado automático por dentro, sin desarmar. Ayuda a la higiene, pero no la garantiza sola ni evita todo el desgaste.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="band" id="prueba">
+    <div class="deco spin-cw" aria-hidden="true" style="right:-70px;bottom:-70px;width:220px;height:220px"><svg viewBox="0 0 140 140"><use href="#m-gear"></use></svg></div>
+    <div class="wrap stack">
+      <p class="eyebrow">Prueba rápida</p>
+      <h2>¿Distingues los tres tipos de mantenimiento?</h2>
+      <div class="tiles types" role="list">
+        <div class="tile tile--heat" role="listitem"><span class="badge"><span class="pic" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-stop"></use></svg></span></span><b>Correctivo</b><small>Se repara cuando ya falló</small></div>
+        <div class="tile" role="listitem"><span class="badge"><span class="pic" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-calendar"></use></svg></span></span><b>Preventivo</b><small>Se interviene por calendario o uso</small></div>
+        <div class="tile tile--cool" role="listitem"><span class="badge"><span class="pic" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-wave"></use></svg></span></span><b>Basado en condición</b><small>Se interviene según lo que miden los sensores</small></div>
+      </div>
+      <div class="quiz" id="quiz">
+        <fieldset class="case" data-answer="c">
+          <legend><span class="num">1</span>Un martes, en plena producción de jugos, la bomba se detiene. Recién entonces el técnico la repara.</legend>
+          <div class="opts" role="group">
+            <button type="button" data-a="c"><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-stop"></use></svg></span>Correctivo</button>
+            <button type="button" data-a="p"><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-calendar"></use></svg></span>Preventivo</button>
+            <button type="button" data-a="b"><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-wave"></use></svg></span>Basado en condición</button>
+          </div>
+          <p class="fb" hidden></p>
+          <p class="fbtxt" hidden>Correctivo: se actúa después de la falla.</p>
+        </fieldset>
+        <fieldset class="case" data-answer="p">
+          <legend><span class="num">2</span>Cada 90 días se cambia el rodamiento de una bomba, aunque esté en buen estado.</legend>
+          <div class="opts" role="group">
+            <button type="button" data-a="c"><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-stop"></use></svg></span>Correctivo</button>
+            <button type="button" data-a="p"><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-calendar"></use></svg></span>Preventivo</button>
+            <button type="button" data-a="b"><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-wave"></use></svg></span>Basado en condición</button>
+          </div>
+          <p class="fb" hidden></p>
+          <p class="fbtxt" hidden>Preventivo: se interviene por calendario o por uso, sin mirar el estado real de la pieza.</p>
+        </fieldset>
+        <fieldset class="case" data-answer="b">
+          <legend><span class="num">3</span>Cada mes se pasa una cámara térmica por el motor, y solo se actúa si aparece una zona más caliente de lo normal.</legend>
+          <div class="opts" role="group">
+            <button type="button" data-a="c"><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-stop"></use></svg></span>Correctivo</button>
+            <button type="button" data-a="p"><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-calendar"></use></svg></span>Preventivo</button>
+            <button type="button" data-a="b"><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-wave"></use></svg></span>Basado en condición</button>
+          </div>
+          <p class="fb" hidden></p>
+          <p class="fbtxt" hidden>Basado en condición: aunque la revisión sea periódica, se interviene según lo que miden los instrumentos.</p>
+        </fieldset>
+        <fieldset class="case" data-answer="b">
+          <legend><span class="num">4</span>Un sensor registra que el motor vibra distinto y el equipo programa el cambio de la pieza para la próxima parada.</legend>
+          <div class="opts" role="group">
+            <button type="button" data-a="c"><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-stop"></use></svg></span>Correctivo</button>
+            <button type="button" data-a="p"><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-calendar"></use></svg></span>Preventivo</button>
+            <button type="button" data-a="b"><span class="pic pic--sm" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-wave"></use></svg></span>Basado en condición</button>
+          </div>
+          <p class="fb" hidden></p>
+          <p class="fbtxt" hidden>Basado en condición: la decisión depende del estado medido, no del calendario.</p>
+        </fieldset>
+        <div class="quiz-foot" aria-live="polite">
+          <p class="score" id="score">Responde los cuatro casos.</p>
+          <button type="button" class="btn" id="quizReset" hidden>Intentar de nuevo</button>
+        </div>
+      </div>
+      <p class="tag-ill">Autochequeo de la página: no guarda tus respuestas. Los casos son ejemplos inventados.</p>
+    </div>
+  </section>
+
+  <section class="band" id="datos">
+    <div class="deco spin-cw" aria-hidden="true" style="right:-90px;bottom:-100px;width:340px;height:340px"><svg viewBox="0 0 140 140"><use href="#m-gear"></use></svg></div>
+    <div class="deco spin-ccw" aria-hidden="true" style="left:30%;top:-30px;width:110px;height:110px"><svg viewBox="0 0 140 140"><use href="#m-cam"></use></svg></div>
+    <div class="wrap stack">
+      <p class="eyebrow">Evidencia · Qué dicen los datos</p>
+      <h2>Una planta cervecera que se anticipó</h2>
+      <p class="chip chip--data"><span class="pic pic--xs" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-check"></use></svg></span>Dato de estudio · Ben (2022)</p>
+      <div class="figs">
+        <div class="fig fig--up">
+          <div class="fig-top"><span class="pic pic--lg" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-clock"></use></svg></span><p class="n"><small>hasta</small>+29,6 %</p></div>
+          <p class="lab">MTBF · tiempo entre fallas</p>
+          <div class="bars" role="img" aria-label="Índice con base 100: antes 100, después 129,6">
+            <div class="bar bar--before"><span style="width:76.9%"></span><em>Antes · 100</em></div>
+            <div class="bar bar--after"><span style="width:99.7%"></span><em>Después · 129,6</em></div>
+          </div>
+          <p class="hint">Índice: antes = 100. Más alto es mejor.</p>
+        </div>
+        <div class="fig fig--down">
+          <div class="fig-top"><span class="pic pic--lg" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-stopwatch"></use></svg></span><p class="n"><small>hasta</small>−24,3 %</p></div>
+          <p class="lab">MTTR · tiempo de reparación</p>
+          <div class="bars" role="img" aria-label="Índice con base 100: antes 100, después 75,7">
+            <div class="bar bar--before"><span style="width:76.9%"></span><em>Antes · 100</em></div>
+            <div class="bar bar--after"><span style="width:58.2%"></span><em>Después · 75,7</em></div>
+          </div>
+          <p class="hint">Índice: antes = 100. Más bajo es mejor.</p>
+        </div>
+      </div>
+      <p class="caveat">Un caso: mantenimiento autónomo en una planta cervecera (Ben, 2022). No es una promesa general del monitoreo por condición.</p>
+    </div>
+  </section>
+
+  <section class="band statement">
+    <div class="deco spin-cw" aria-hidden="true" style="right:-110px;top:-70px;width:440px;height:440px"><svg viewBox="0 0 140 140"><use href="#m-gear"></use></svg></div>
+    <div class="deco " aria-hidden="true" style="right:300px;bottom:-40px;width:160px;height:160px"><svg viewBox="0 0 140 140"><use href="#m-bearing"></use></svg></div>
+    <div class="wrap">
+      <p class="eyebrow">Mensaje central</p>
+      <p class="big" style="margin-top:16px">Escuchar a las máquinas a tiempo ayuda a que las fábricas no se detengan y a que la comida llegue a tu mesa segura, fresca y con menos desperdicio.</p>
+      <div class="route" role="list" aria-label="De la fábrica a tu mesa">
+        <div class="tile " role="listitem"><span class="badge"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-factory"></use></svg></span></span><b>Fábrica</b><small>Sigue produciendo</small></div><span class="arrow" aria-hidden="true"><svg viewBox="0 0 40 16"><path d="M2 8h32M27 2l7 6-7 6"></path></svg></span><div class="tile " role="listitem"><span class="badge"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-shield"></use></svg></span></span><b>Inocuidad</b><small>Alimento seguro</small></div><span class="arrow" aria-hidden="true"><svg viewBox="0 0 40 16"><path d="M2 8h32M27 2l7 6-7 6"></path></svg></span><div class="tile " role="listitem"><span class="badge"><span class="pic " aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#p-plate"></use></svg></span></span><b>Tu mesa</b><small>Fresco, sin desperdicio</small></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="fuentes">
+    <div class="deco" aria-hidden="true" style="right:-20px;top:20px;width:260px;height:106px"><svg viewBox="0 0 220 90"><use href="#m-flange"></use></svg></div>
+    <div class="deco spin-cw" aria-hidden="true" style="left:-50px;bottom:-50px;width:190px;height:190px"><svg viewBox="0 0 140 140"><use href="#m-impeller"></use></svg></div>
+    <div class="deco" aria-hidden="true" style="right:12%;bottom:10px;width:90px;height:90px"><svg viewBox="0 0 140 140"><use href="#m-cam"></use></svg></div>
+    <div class="wrap stack">
+      <p class="eyebrow">Fuentes</p>
+      <h2>Referencias bibliográficas</h2>
+      <ol class="refs">
+        <li>Ben, J. S. (2022). Implementation of autonomous maintenance and its effect on MTBF, MTTR, and reliability of a critical machine in a beer processing plant. <i>International Journal of Progressive Sciences and Technologies, 31</i>(1), 350–358.</li>
+        <li>FAO &amp; WHO. (2023). <i>General principles of food hygiene</i> (CXC 1-1969). Codex Alimentarius Commission. <a href="https://doi.org/10.4060/cc6125en" rel="noopener">https://doi.org/10.4060/cc6125en</a></li>
+        <li>International Organization for Standardization. (2006). <i>Safety of machinery — Lubricants with incidental product contact — Hygiene requirements</i> (ISO Standard No. 21469:2006).</li>
+        <li>International Organization for Standardization. (2008). <i>Condition monitoring and diagnostics of machines — Thermography — Part 1: General procedures</i> (ISO Standard No. 18434-1:2008).</li>
+        <li>International Organization for Standardization. (2016). <i>Petroleum, petrochemical and natural gas industries — Collection and exchange of reliability and maintenance data for equipment</i> (ISO Standard No. 14224:2016).</li>
+        <li>International Organization for Standardization. (2018). <i>Condition monitoring and diagnostics of machines — General guidelines</i> (ISO Standard No. 17359:2018).</li>
+        <li>International Organization for Standardization. (2019). <i>Condition monitoring and diagnostics of machine systems — Thermography — Part 2: Image interpretation and diagnostics</i> (ISO Standard No. 18434-2:2019).</li>
+        <li>International Organization for Standardization. (2024). <i>Asset management — Vocabulary, overview and principles</i> (ISO Standard No. 55000:2024).</li>
+        <li>Ministerio de Salud y Protección Social de Colombia. (2013). <i>Resolución 2674 de 2013, por la cual se reglamenta el artículo 126 del Decreto-ley 019 de 2012 y se dictan otras disposiciones</i>. Diario Oficial n.º 48.862.</li>
+        <li>NSF International. (s. f.). <i>How registrations prove lubricants are food grade</i>. <a href="https://www.nsf.org/ca/en/knowledge-library/food-grade-lubricants-registrations" rel="noopener">https://www.nsf.org/ca/en/knowledge-library/food-grade-lubricants-registrations</a></li>
+        <li>Tetra Pak. (s. f.). Cleaning of dairy equipment. In <i>Dairy processing handbook</i> (chap. 22). <a href="https://dairyprocessinghandbook.tetrapak.com/chapter/cleaning-dairy-equipment" rel="noopener">https://dairyprocessinghandbook.tetrapak.com/chapter/cleaning-dairy-equipment</a></li>
+        <li>Tsarouhas, P. (2020). Reliability, availability, and maintainability (RAM) study of an ice cream industry. <i>Applied Sciences, 10</i>(12), Article 4265.</li>
+        <li>U.S. Food and Drug Administration. (s. f.). <i>21 CFR § 178.3570 — Lubricants with incidental food contact</i>. Electronic Code of Federal Regulations. <a href="https://www.ecfr.gov/current/title-21/chapter-I/subchapter-B/part-178/subpart-D/section-178.3570" rel="noopener">https://www.ecfr.gov/current/title-21/chapter-I/subchapter-B/part-178/subpart-D/section-178.3570</a></li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Jorge Yordan Hernández R. · Luis José Gómez E. · Danilo Alfonso Páez P. · José Alirio Mena R. · Luis Alfonso Jaramillo S.</p>
+    <p>Electiva de Profundización III · Universidad INCCA de Colombia · Instructora: Juliana Mosquera Laguna · Bogotá, 2026</p>
+    <p>Historia ilustrativa basada en el análisis documental del proyecto. No describe una planta real. Lo marcado como «Ilustrativo» no son mediciones; el único dato de estudio es el de Ben (2022).</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+
+  /* Tema */
+  var tt = document.getElementById('theme');
+  function isDark() {
+    var t = root.getAttribute('data-theme');
+    if (t) return t === 'dark';
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  function syncTheme() {
+    var d = isDark();
+    tt.setAttribute('aria-pressed', d ? 'true' : 'false');
+    tt.textContent = d ? 'Modo claro' : 'Modo oscuro';
+  }
+  tt.addEventListener('click', function () {
+    root.setAttribute('data-theme', isDark() ? 'light' : 'dark');
+    syncTheme();
+  });
+  syncTheme();
+
+  /* Elegir final */
+  var btns = document.querySelectorAll('[data-final]');
+  var panels = document.querySelectorAll('[data-panel]');
+  function pick(k) {
+    btns.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-final') === k ? 'true' : 'false'); });
+    panels.forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== k; });
+  }
+  btns.forEach(function (b) { b.addEventListener('click', function () { pick(b.getAttribute('data-final')); }); });
+  pick('a');
+
+  /* Ciclo */
+  var STEPS = [
+    { t: 'Medir', ic: 'camera', x: 'Una cámara térmica y sensores miden calor y vibración mientras la máquina trabaja.' },
+    { t: 'Detectar', ic: 'warn', x: 'Una lectura fuera de lo normal enciende una alerta. Si la falla se desarrolla poco a poco, puede dar tiempo de planear la intervención. No todas las fallas avisan.' },
+    { t: 'Programar', ic: 'calendar', x: 'El cambio se agenda en una parada planeada, sin frenar la línea.' },
+    { t: 'Cambiar', ic: 'swap', x: 'Se cambia la pieza gastada con lubricante H1 (solo contacto incidental) y rutinas compatibles con la limpieza CIP.' },
+    { t: 'Producir', ic: 'glass', x: 'La producción continúa sin una parada imprevista. Después se vuelve a medir.' }
+  ];
+  var cyNodes = document.querySelectorAll('.node');
+  var cyUse = document.getElementById('cyUse');
+  var cyCount = document.getElementById('cyCount');
+  var cyTitle = document.getElementById('cyTitle');
+  var cyText = document.getElementById('cyText');
+  var cyNext = document.getElementById('cyNext');
+  var cyCur = 0;
+  function showStep(i) {
+    cyCur = i;
+    cyNodes.forEach(function (n, k) { n.setAttribute('aria-pressed', k === i ? 'true' : 'false'); });
+    var s = STEPS[i];
+    cyUse.setAttribute('href', '#p-' + s.ic);
+    cyCount.textContent = 'Paso ' + (i + 1) + ' de ' + STEPS.length;
+    cyTitle.textContent = s.t;
+    cyText.textContent = s.x;
+    cyNext.textContent = i === STEPS.length - 1 ? 'Volver a empezar' : 'Siguiente paso';
+  }
+  cyNodes.forEach(function (n, k) { n.addEventListener('click', function () { showStep(k); }); });
+  cyNext.addEventListener('click', function () { showStep((cyCur + 1) % STEPS.length); });
+  showStep(0);
+
+
+  /* Prueba de comprensión */
+  var cases = document.querySelectorAll('.case');
+  var scoreEl = document.getElementById('score');
+  var resetBtn = document.getElementById('quizReset');
+  var done = 0, right = 0;
+  function names(k) { return k === 'c' ? 'Correctivo' : k === 'p' ? 'Preventivo' : 'Basado en condición'; }
+  cases.forEach(function (c) {
+    var ans = c.getAttribute('data-answer');
+    var fb = c.querySelector('.fb');
+    var tx = c.querySelector('.fbtxt');
+    c.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var pick = b.getAttribute('data-a');
+        c.querySelectorAll('button').forEach(function (o) {
+          o.disabled = true;
+          if (o.getAttribute('data-a') === ans) o.classList.add('is-right');
+        });
+        if (pick !== ans) b.classList.add('is-wrong');
+        fb.textContent = pick === ans ? '¡Correcto!' : 'No exactamente. La respuesta es ' + names(ans) + '.';
+        fb.className = 'fb ' + (pick === ans ? 'ok' : 'no');
+        fb.hidden = false; tx.hidden = false;
+        done++; if (pick === ans) right++;
+        scoreEl.textContent = done < cases.length ? 'Llevas ' + right + ' de ' + done + '.' : 'Acertaste ' + right + ' de ' + cases.length + '.';
+        if (done === cases.length) resetBtn.hidden = false;
+      });
+    });
+  });
+  resetBtn.addEventListener('click', function () {
+    done = 0; right = 0;
+    cases.forEach(function (c) {
+      c.querySelectorAll('button').forEach(function (o) { o.disabled = false; o.classList.remove('is-right', 'is-wrong'); });
+      c.querySelector('.fb').hidden = true; c.querySelector('.fbtxt').hidden = true;
+    });
+    scoreEl.textContent = 'Responde los cuatro casos.';
+    resetBtn.hidden = true;
+  });
+
+  /* Simulador */
+  var wear = document.getElementById('wear');
+  var wearOut = document.getElementById('wearOut');
+  var pump = document.getElementById('pump');
+  var spot = document.getElementById('spot');
+  var trace = document.getElementById('trace');
+  var rHeat = document.getElementById('rHeat');
+  var rVib = document.getElementById('rVib');
+  var pillA = document.getElementById('pillA');
+  var pillB = document.getElementById('pillB');
+  var txtA = document.getElementById('txtA');
+  var txtB = document.getElementById('txtB');
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var amp = 8;
+  var t0 = 0;
+
+  function draw(t) {
+    var d = 'M0 40';
+    for (var x = 0; x <= 520; x += 4) {
+      var env = 0.65 + 0.35 * Math.sin(x * 0.045 + t * 0.9);
+      var jitter = (amp / 28) * Math.sin(x * 0.9 + t * 7) * 3;
+      var y = 40 + amp * env * Math.sin(x * 0.16 + t * 4) + jitter;
+      d += ' L' + x + ' ' + y.toFixed(1);
+    }
+    trace.setAttribute('d', d);
+  }
+  function loop(ts) {
+    t0 = ts / 1000;
+    draw(t0);
+    requestAnimationFrame(loop);
+  }
+
+  function set(el, s, text) { el.setAttribute('data-s', s); el.textContent = text; }
+
+  function update() {
+    var w = +wear.value;
+    wearOut.textContent = w + ' %';
+    var hue = 200 - 185 * (w / 100);
+    pump.style.setProperty('--hot', 'hsl(' + hue.toFixed(0) + ' 90% ' + (w > 60 ? 54 : 50) + '%)');
+    trace.parentNode.style.setProperty('--hot', 'hsl(' + hue.toFixed(0) + ' 90% ' + (w > 60 ? 54 : 50) + '%)');
+    spot.setAttribute('r', (18 + 40 * w / 100).toFixed(0));
+    spot.setAttribute('opacity', (0.25 + 0.75 * w / 100).toFixed(2));
+    amp = 4 + 0.34 * w;
+
+    var heat = w < 25 ? 'Normal' : w < 60 ? 'Algo elevado' : w < 100 ? 'Muy alto' : 'Crítico';
+    var vib = w < 25 ? 'Normal' : w < 60 ? 'Distinta' : 'Fuerte';
+    rHeat.textContent = heat;
+    rVib.textContent = vib;
+    wear.setAttribute('aria-valuetext', w + ' por ciento de desgaste, calor ' + heat.toLowerCase() + ', vibración ' + vib.toLowerCase());
+
+    if (w < 25) {
+      set(pillA, '', 'Normal');
+      txtA.textContent = 'Todo funciona y nadie sospecha nada.';
+      set(pillB, '', 'Normal');
+      txtB.textContent = 'Lecturas normales. Se sigue midiendo.';
+    } else if (w < 100) {
+      set(pillA, '', 'Sin aviso');
+      txtA.textContent = 'Todo parece normal desde afuera. Nadie ha revisado el motor.';
+      set(pillB, 'warn', 'Aviso temprano');
+      txtB.textContent = 'En este ejemplo, la cámara térmica marca un punto caliente y el sensor detecta una vibración distinta. Se programa el cambio de la pieza en la próxima parada.';
+    } else {
+      set(pillA, 'bad', 'Falla');
+      txtA.textContent = 'La bomba se rompe en plena producción: paro imprevisto, producto perdido y riesgo sanitario.';
+      set(pillB, 'ok', 'Resuelto');
+      txtB.textContent = 'En este ejemplo, la pieza se cambió en una parada programada y la línea no se detuvo.';
+    }
+    if (reduce) draw(0);
+  }
+  wear.addEventListener('input', update);
+  update();
+  if (reduce) { draw(0); } else { requestAnimationFrame(loop); }
+})();
+</script>
+</body>
+</html>
